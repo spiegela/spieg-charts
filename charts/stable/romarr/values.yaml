@@ -1,0 +1,44 @@
+image:
+  repository: ghcr.io/blizzhacker/romarr
+  tag: "1.17.0@sha256:0980b69f9d0bc5ce93b53cd633e2419c2a88c5c2c3fdc2c18f8b383f42ab8d45"
+  pullPolicy: IfNotPresent
+
+securityContext:
+  container:
+    readOnlyRootFilesystem: false
+
+service:
+  main:
+    ports:
+      main:
+        protocol: http
+        port: 6868
+
+workload:
+  main:
+    podSpec:
+      containers:
+        main:
+          env:
+            LIBRARY_PATH: /roms
+          probes:
+            liveness:
+              path: /api/health
+            readiness:
+              path: /api/health
+            startup:
+              path: /api/health
+
+persistence:
+  config:
+    enabled: true
+    mountPath: /config
+    readOnly: false
+  roms:
+    enabled: true
+    mountPath: /roms
+    readOnly: false
+  downloads:
+    enabled: true
+    mountPath: /downloads
+    readOnly: false
