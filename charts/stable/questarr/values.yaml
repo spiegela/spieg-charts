@@ -17,8 +17,25 @@ service:
 workload:
   main:
     podSpec:
+      initContainers:
+        # The logger writes a hardcoded ./server.log in root-owned /app
+        # (upstream entrypoint chowns /app as root). Pre-create it in an
+        # emptyDir so the subPath mount below is a file, not a directory.
+        server-log:
+          enabled: true
+          type: init
+          imageSelector: image
+          command:
+            - touch
+            - /log/server.log
       containers:
         main:
+          # shortcut: v1.6.0 entrypoint.sh needs root (groupmod/usermod/su-exec);
+          # run the app directly as 568. Drop once a release ships the non-root
+          # entrypoint branch (on upstream main after v1.6.0).
+          command:
+            - node
+            - dist/server/index.js
           env:
             PORT: "{{ .Values.service.main.ports.main.port }}"
             # SQLite by default; set DB_DIALECT=postgres + DATABASE_URL to switch.
@@ -36,3 +53,13 @@ persistence:
     enabled: true
     mountPath: /app/data
     readOnly: false
+  server-log:
+    enabled: true
+    type: emptyDir
+    targetSelector:
+      main:
+        main:
+          mountPath: /app/server.log
+          subPath: server.log
+        server-log:
+          mountPath: /log

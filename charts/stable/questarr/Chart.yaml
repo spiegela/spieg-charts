@@ -3,7 +3,7 @@ apiVersion: v2
 name: questarr
 description: Questarr is a game library manager that automates discovery and downloads, inspired by the *arr ecosystem.
 type: application
-version: 0.1.0
+version: 0.1.2
 appVersion: "1.6.0"
 sources:
   - https://github.com/Doezer/Questarr
