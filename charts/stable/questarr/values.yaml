@@ -1,0 +1,38 @@
+image:
+  repository: ghcr.io/doezer/questarr
+  tag: "v1.6.0@sha256:495a1648f1ad8dddd4c7f96b4bf817d9d061bfd5608ef520522f0d891415e972"
+  pullPolicy: IfNotPresent
+
+securityContext:
+  container:
+    readOnlyRootFilesystem: false
+
+service:
+  main:
+    ports:
+      main:
+        protocol: http
+        port: 5000
+
+workload:
+  main:
+    podSpec:
+      containers:
+        main:
+          env:
+            PORT: "{{ .Values.service.main.ports.main.port }}"
+            # SQLite by default; set DB_DIALECT=postgres + DATABASE_URL to switch.
+            SQLITE_DB_PATH: /app/data/sqlite.db
+          probes:
+            liveness:
+              path: /api/health
+            readiness:
+              path: /api/health
+            startup:
+              path: /api/health
+
+persistence:
+  data:
+    enabled: true
+    mountPath: /app/data
+    readOnly: false
