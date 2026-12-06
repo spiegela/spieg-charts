@@ -1,0 +1,47 @@
+image:
+  repository: ghcr.io/vavallee/bindery
+  tag: "1.54.1@sha256:b3aeb2859de6d4b1cb47a56aaba0b92ccc5493c22e8a8765a6efa50cc14db48e"
+  pullPolicy: IfNotPresent
+
+service:
+  main:
+    ports:
+      main:
+        protocol: http
+        port: 8787
+
+workload:
+  main:
+    podSpec:
+      containers:
+        main:
+          env:
+            BINDERY_PORT: "{{ .Values.service.main.ports.main.port }}"
+            BINDERY_DB_PATH: /config/bindery.db
+            BINDERY_DATA_DIR: /config
+            BINDERY_LIBRARY_DIR: /books
+            BINDERY_AUDIOBOOK_DIR: /audiobooks
+            BINDERY_DOWNLOAD_DIR: /downloads
+            BINDERY_DEPLOY_METHOD: helm
+          probes:
+            liveness:
+              path: /api/v1/health
+            # Fails only on a broken DB connection; a busy DB (library scan) still answers 200.
+            readiness:
+              path: /api/v1/health/ready
+            startup:
+              type: tcp
+
+persistence:
+  config:
+    enabled: true
+    mountPath: /config
+  books:
+    enabled: true
+    mountPath: /books
+  audiobooks:
+    enabled: true
+    mountPath: /audiobooks
+  downloads:
+    enabled: true
+    mountPath: /downloads

@@ -1,0 +1,17 @@
+---
+apiVersion: v2
+name: rreading-glasses
+description: rreading-glasses is a drop-in replacement for Readarr's retired metadata service, backed by Goodreads.
+type: application
+version: 1.0.0
+appVersion: "latest-2026-09-11"
+sources:
+  - https://github.com/blampe/rreading-glasses
+dependencies:
+  - name: common
+    version: 28.29.17
+    repository: oci://oci.trueforge.org/truecharts
+    condition: ""
+    alias: ""
+    tags: []
+    import-values: []

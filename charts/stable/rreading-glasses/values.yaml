@@ -1,0 +1,60 @@
+image:
+  repository: blampe/rreading-glasses
+  # Upstream publishes only moving tags (latest = Goodreads, hardcover);
+  # pin the digest of latest as of 2026-09-11.
+  tag: "latest@sha256:e16bedb8e0e6b1a2b2dd67e80b4380f2c4d2db57a2914fe449132df7e8af6245"
+  pullPolicy: IfNotPresent
+
+config:
+  # Goodreads mode needs no account or token.
+  upstream: www.goodreads.com
+
+service:
+  main:
+    ports:
+      main:
+        protocol: http
+        port: 8788
+
+workload:
+  main:
+    podSpec:
+      containers:
+        main:
+          command:
+            - /main
+            - serve
+          env:
+            PORT: "{{ .Values.service.main.ports.main.port }}"
+            UPSTREAM: "{{ .Values.config.upstream }}"
+            POSTGRES_HOST:
+              secretKeyRef:
+                name: cnpg-main-urls
+                key: host
+            POSTGRES_USER: "{{ .Values.cnpg.main.user }}"
+            POSTGRES_PASSWORD:
+              secretKeyRef:
+                name: cnpg-main-user
+                key: password
+            POSTGRES_DATABASE: "{{ .Values.cnpg.main.database }}"
+          probes:
+            liveness:
+              path: /swagger.json
+            readiness:
+              path: /swagger.json
+            startup:
+              path: /swagger.json
+
+# The app sizes its in-memory cache to 85% of the cgroup limit, so always cap it.
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+cnpg:
+  main:
+    enabled: true
+    user: rreading
+    database: rreading
