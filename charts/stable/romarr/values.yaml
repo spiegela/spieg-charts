@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/blizzhacker/romarr
-  tag: "1.17.0@sha256:0980b69f9d0bc5ce93b53cd633e2419c2a88c5c2c3fdc2c18f8b383f42ab8d45"
+  tag: "1.24.1@sha256:605849679729dfc062163e8cb52275766b7efe00d4b14671c69a1be5844fa9a9"
   pullPolicy: IfNotPresent
 
 securityContext:

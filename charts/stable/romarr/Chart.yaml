@@ -3,8 +3,8 @@ apiVersion: v2
 name: romarr
 description: ROMarr is the *arr for games. It finds ROMs via Prowlarr, grabs them, and files them into a RomM library.
 type: application
-version: 0.1.0
-appVersion: "1.17.0"
+version: 0.2.0
+appVersion: "1.24.1"
 sources:
   - https://github.com/BlizzHacker/romarr
 dependencies:
