@@ -1,0 +1,64 @@
+securityContext:
+  container:
+    readOnlyRootFilesystem: false
+
+config:
+  puid: 99
+  pgid: 100
+  umask: "002"
+  timezone: UTC
+  host: 0.0.0.0
+  port: 8383
+  urlBase: ""
+  allowedHosts: ""
+  jobs: "on"
+  downloadsDir: /downloads
+
+service:
+  main:
+    ports:
+      main:
+        protocol: http
+        port: 8383
+
+workload:
+  main:
+    podSpec:
+      containers:
+        main:
+          probes:
+            liveness:
+              type: tcp
+            readiness:
+              type: tcp
+            startup:
+              type: tcp
+          env:
+            PUID: "{{ .Values.config.puid }}"
+            PGID: "{{ .Values.config.pgid }}"
+            UMASK: '{{ .Values.config.umask }}'
+            TZ: '{{ .Values.config.timezone }}'
+            PERIODICOOL_HOST: '{{ .Values.config.host }}'
+            PERIODICOOL_PORT: '{{ .Values.config.port }}'
+            PERIODICOOL_URL_BASE: '{{ .Values.config.urlBase }}'
+            PERIODICOOL_ALLOWED_HOSTS: '{{ .Values.config.allowedHosts }}'
+            PERIODICOOL_JOBS: '{{ .Values.config.jobs }}'
+            PERIODICOOL_DOWNLOADS_DIR: '{{ .Values.config.downloadsDir }}'
+
+persistence:
+  config:
+    enabled: true
+    mountPath: /config
+    readOnly: false
+  library:
+    enabled: true
+    mountPath: /library
+    readOnly: false
+  downloads:
+    enabled: true
+    mountPath: /downloads
+    readOnly: false
+  import:
+    enabled: false
+    mountPath: /import
+    readOnly: false

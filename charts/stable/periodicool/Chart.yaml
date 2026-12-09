@@ -1,0 +1,20 @@
+apiVersion: v2
+name: periodicool
+description: PeriodiCool is a self-hosted manager for magazine issues and libraries.
+type: application
+version: 1.0.0
+appVersion: "0.4.0"
+sources:
+  - https://github.com/electrichobo/periodicool
+dependencies:
+  - name: common
+    version: 28.29.17
+    repository: oci://oci.trueforge.org/truecharts
+    condition: ""
+    alias: ""
+    tags: []
+    import-values: []
+image:
+  repository: ghcr.io/electrichobo/periodicool
+  tag: latest
+  pullPolicy: Always
