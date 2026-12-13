@@ -1,0 +1,174 @@
+# The web app: a static wasm site served by nginx-unprivileged on 8080.
+image:
+  repository: ghcr.io/tangency-labs/solidcraft-web
+  tag: 0.63.0
+  pullPolicy: IfNotPresent
+# Runs the release's glibc solidcraft-cli binary (fetched by the init container into /data).
+mcpImage:
+  repository: debian
+  tag: bookworm-slim
+  pullPolicy: IfNotPresent
+fetchImage:
+  repository: curlimages/curl
+  tag: 8.17.0
+  pullPolicy: IfNotPresent
+
+mcp:
+  # solidcraft-cli release from GitHub; keep it in step with image.tag.
+  version: 0.63.0
+  # An existing Secret (same namespace) with key SOLIDCRAFT_MCP_TOKEN: the bearer token clients must send.
+  tokenSecret: ""
+
+service:
+  main:
+    ports:
+      main:
+        protocol: http
+        port: 8080
+
+# The upstream nginx.conf plus /mcp, proxied to the MCP server on loopback. solidcraft-cli only binds
+# loopback and refuses non-loopback Host/Origin headers, so nginx rewrites Host and drops Origin.
+# The bearer token still passes through and is still required.
+configmap:
+  nginx:
+    enabled: true
+    data:
+      default.conf: |-
+        # SolidCraft web app (packaging/docker/nginx.conf) + MCP proxy
+        server {
+            listen 8080;
+            server_name _;
+            server_tokens off;
+            root /srv/solidcraft;
+            index index.html;
+
+            gzip on;
+            gzip_min_length 1024;
+            gzip_types application/wasm application/javascript text/css application/json application/manifest+json image/svg+xml font/ttf;
+
+            location / {
+                try_files $uri $uri/ =404;
+                add_header Cache-Control "no-cache" always;
+                add_header X-Content-Type-Options "nosniff" always;
+            }
+
+            location ~ "-[0-9a-f]{8,16}(_bg)?\.(js|wasm|css)$" {
+                add_header Cache-Control "public, max-age=31536000, immutable" always;
+                add_header X-Content-Type-Options "nosniff" always;
+            }
+
+            location ~ \.webmanifest$ {
+                default_type application/manifest+json;
+                add_header Cache-Control "no-cache" always;
+                add_header X-Content-Type-Options "nosniff" always;
+            }
+
+            location = /mcp {
+                proxy_pass http://127.0.0.1:8765;
+                proxy_http_version 1.1;
+                proxy_set_header Host 127.0.0.1:8765;
+                proxy_set_header Origin "";
+                proxy_buffering off;
+                proxy_read_timeout 1h;
+                client_max_body_size 16m;
+            }
+        }
+
+workload:
+  main:
+    podSpec:
+      initContainers:
+        fetch-cli:
+          enabled: true
+          type: init
+          imageSelector: fetchImage
+          env:
+            SOLIDCRAFT_VERSION: '{{ .Values.mcp.version }}'
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              set -eu
+              arch=$(uname -m)
+              name="solidcraft-cli-${SOLIDCRAFT_VERSION}-linux-${arch}"
+              if [ ! -x "/data/bin/${name}/solidcraft-cli" ]; then
+                url="https://github.com/tangency-labs/solidcraft/releases/download/v${SOLIDCRAFT_VERSION}"
+                tmp=/data/bin/.fetch
+                rm -rf "$tmp" && mkdir -p "$tmp"
+                curl -fsSL -o "$tmp/${name}.tar.gz" "$url/${name}.tar.gz"
+                curl -fsSL -o "$tmp/SHA256SUMS.txt" "$url/SHA256SUMS.txt"
+                (cd "$tmp" && grep " ${name}.tar.gz\$" SHA256SUMS.txt | sha256sum -c -)
+                tar -xzf "$tmp/${name}.tar.gz" -C "$tmp"
+                rm -rf "/data/bin/${name}" && mv "$tmp/${name}" "/data/bin/${name}"
+                rm -rf "$tmp"
+              fi
+              ln -sfn "${name}" /data/bin/current
+      containers:
+        main:
+          probes:
+            liveness:
+              type: http
+              path: /
+            readiness:
+              type: http
+              path: /
+            startup:
+              type: http
+              path: /
+        mcp:
+          enabled: true
+          primary: false
+          imageSelector: mcpImage
+          command:
+            - /data/bin/current/solidcraft-cli
+          # --allow-path: folders the agent may open and save in, besides its own scratch folder.
+          args:
+            - mcp
+            - --headless
+            - --http
+            - 127.0.0.1:8765
+            - --allow-path
+            - /designs
+          env:
+            HOME: /data
+          envFrom:
+            - secretRef:
+                name: '{{ .Values.mcp.tokenSecret | required "mcp.tokenSecret (a Secret with SOLIDCRAFT_MCP_TOKEN) is required" }}'
+                expandObjectName: false
+          probes:
+            # It listens on loopback only, out of the kubelet's reach; nginx's /mcp answers for it.
+            liveness:
+              enabled: false
+            readiness:
+              enabled: false
+            startup:
+              enabled: false
+
+persistence:
+  nginx:
+    enabled: true
+    type: configmap
+    objectName: nginx
+    targetSelector:
+      main:
+        main:
+          mountPath: /etc/nginx/conf.d/default.conf
+          subPath: default.conf
+          readOnly: true
+  # HOME of the MCP server (recovery files) and the cached CLI binaries (~400 MB a version).
+  data:
+    enabled: true
+    targetSelector:
+      main:
+        fetch-cli:
+          mountPath: /data
+        mcp:
+          mountPath: /data
+  # Where agents save designs and exports (an --allow-path folder).
+  designs:
+    enabled: true
+    targetSelector:
+      main:
+        mcp:
+          mountPath: /designs
