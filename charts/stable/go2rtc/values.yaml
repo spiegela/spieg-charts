@@ -47,9 +47,18 @@ persistence:
     type: secret
     objectName: config
     expandObjectName: true
-    mountPath: /config/go2rtc.yaml
+    # second -config: chart-managed, loaded after (and overriding) the WebUI's file
+    mountPath: /etc/go2rtc/go2rtc.yaml
     subPath: go2rtc.yaml
     readOnly: true
+  # /config/go2rtc.yaml is go2rtc's first -config, the file its WebUI config editor and Add pages save to (e.g. Wyze
+  # API keys). Disabled, it lives in the container and is lost on restart; point it at a hostPath to keep it.
+  data:
+    enabled: false
+    type: hostPath
+    hostPath: ""
+    hostPathType: DirectoryOrCreate
+    mountPath: /config
   hass:
     enabled: false
     type: hostPath
@@ -72,6 +81,8 @@ workload:
           args:
             - -config
             - /config/go2rtc.yaml
+            - -config
+            - /etc/go2rtc/go2rtc.yaml
           probes:
             liveness:
               enabled: true
